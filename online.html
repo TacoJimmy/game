@@ -1,0 +1,700 @@
+<!-- ... existing code ... -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+<!-- ... existing code ... -->
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      margin: 0;
+      background: rgba(16, 11, 32, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+      transition: opacity 0.25s ease;
+    }
+    .modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 760px;
+      max-height: 92vh;
+      margin: 0;
+      overflow-y: auto;
+      background: linear-gradient(155deg, rgba(42, 30, 68, 0.95), rgba(24, 18, 46, 0.97));
+<!-- ... existing code ... -->
+        <div class="lobby-header">
+          <div>歡迎，<strong id="lobby-user-name" style="color:var(--gold)"></strong> <span id="lobby-user-avatar"></span></div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="status-pill online" id="net-status-pill">🟢 P2P 連線就緒</span>
+            <button class="secondary-btn" id="btn-change-profile" style="padding:4px 12px; font-size:0.78rem;">修改名字</button>
+          </div>
+        </div>
+<!-- ... existing code ... -->
+            <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.22); padding:8px 12px; border-radius:12px;">
+              <span style="font-size:0.84rem;">🤖 空位由電腦 AI 補位</span>
+              <button class="opt-btn active" id="btn-toggle-ai" style="padding:4px 12px;">開啟</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
+              <button class="primary-btn" id="btn-create-room" style="width:100%;">建立連線房間</button>
+              <button class="secondary-btn" id="btn-solo-start" style="width:100%; font-size:0.88rem;">⚡ 單機直接開始</button>
+            </div>
+          </div>
+
+          <!-- Join Room -->
+          <div class="lobby-panel">
+            <h3 class="panel-title">🔑 加入好友房間</h3>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="join-code-input" class="text-input" maxlength="4" placeholder="輸入4碼房號" style="text-transform:uppercase; letter-spacing:3px; text-align:center;" />
+              <button class="secondary-btn" id="btn-join-code" style="white-space:nowrap;">加入</button>
+            </div>
+
+            <div style="font-size:0.8rem; color:var(--text-sub); margin-top:4px;">🌐 PeerJS 點對點連線說明：</div>
+            <div class="room-list" id="active-rooms-list">
+              <div style="font-size:0.82rem; color:var(--text-sub); line-height:1.65; background:rgba(15,10,32,0.45); padding:12px; border-radius:12px; border:1px solid rgba(255,255,255,0.12);">
+                <div>1. 房主點擊「建立連線房間」取得 <strong>4 碼房號</strong>。</div>
+                <div>2. 點擊「複製邀請連結」傳給好友，好友打開網址會自動帶入房號！</div>
+                <div>3. 免註冊、免後端，支援 1～5 人跨裝置即時同步。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: Waiting Room -->
+    <div class="modal-overlay hidden" id="waiting-modal">
+      <div class="modal-box">
+        <h2 class="game-title">🌸 房間準備中</h2>
+        <div class="room-code-box" style="flex-wrap:wrap; justify-content:center;">
+          <span style="font-size:0.85rem; color:var(--text-sub);">房間代碼</span>
+          <span class="room-code-val" id="wait-room-code">----</span>
+          <button class="secondary-btn" id="btn-copy-code" style="padding:5px 12px; font-size:0.8rem;">📋 複製房號</button>
+          <button class="secondary-btn" id="btn-copy-invite" style="padding:5px 12px; font-size:0.8rem; border-color:var(--gold); color:var(--gold);">🔗 複製邀請連結</button>
+        </div>
+
+        <p class="game-subtitle" id="wait-room-info" style="margin-bottom:14px;">人數上限：3人 · 難度：中 · AI補位：開啟</p>
+<!-- ... existing code ... -->
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. AUDIO ENGINE (Pentatonic Chinese Chimes)
+    // ==========================================
+// ... existing code ...
+    // ==========================================
+    // 3. PEERJS P2P MULTIPLAYER STATE
+    // ==========================================
+    const PEER_PREFIX = 'snowy-fairy-v1-';
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    let peer = null;
+    let hostConn = null;          // Guest's connection to Host
+    let guestConns = new Map();   // Host's map: uid -> DataConnection
+    let isOnlineMode = false;
+
+    let myUid = 'p_' + Math.random().toString(36).slice(2, 9);
+    let myName = '';
+    let myAvatarIdx = 0;
+    let inviteRoomCode = '';
+
+    // Lobby Settings
+    let createMaxPlayers = 3;
+    let createDiff = 'medium';
+    let createFillAI = true;
+
+    // Active Room State
+    let currentRoomCode = null;
+    let isHost = false;
+    let roomData = null;
+
+    let lastPlayerSyncTime = 0;
+    let lastHostSyncTime = 0;
+    let myCastSeq = 0;
+
+    // ==========================================
+    // 4. GAME STATE & ENTITIES
+    // ==========================================
+// ... existing code ...
+    // ==========================================
+    // 6. PEERJS P2P NETWORK ENGINE
+    // ==========================================
+    function initNetwork() {
+      const statusPill = document.getElementById('net-status-pill');
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = (params.get('room') || '').trim().toUpperCase().slice(0, 4);
+      if (urlRoom.length === 4) {
+        inviteRoomCode = urlRoom;
+        document.getElementById('join-code-input').value = urlRoom;
+      }
+
+      if (typeof Peer !== 'undefined') {
+        isOnlineMode = true;
+        statusPill.textContent = '🟢 P2P 連線就緒';
+        statusPill.className = 'status-pill online';
+      } else {
+        isOnlineMode = false;
+        statusPill.textContent = '⚡ 單機模式 (含AI對戰)';
+        statusPill.className = 'status-pill offline';
+      }
+    }
+
+    function destroyPeer() {
+      guestConns.forEach(c => { try { c.close(); } catch (e) {} });
+      guestConns.clear();
+      if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function broadcastToGuests(payload) {
+      guestConns.forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch (e) {}
+        }
+      });
+    }
+
+    function createRoom(offlineOnly = false) {
+      destroyPeer();
+      const code = generateRoomCode();
+      currentRoomCode = code;
+      isHost = true;
+
+      const myPlayerObj = {
+        uid: myUid,
+        name: myName,
+        avatarIdx: myAvatarIdx,
+        isHost: true,
+        isAI: false,
+        x: 240, y: GROUND_Y, vx: 0, vy: 0,
+        facing: 1, isFloating: false, stamina: 100, score: 0,
+        castSeq: 0, emote: '', emoteTime: 0,
+        stats: { lanternsLit: 0, hitsLanded: 0, floatTime: 0, charsCollected: 0 }
+      };
+
+      roomData = {
+        code,
+        hostId: myUid,
+        status: 'waiting',
+        maxPlayers: createMaxPlayers,
+        difficulty: createDiff,
+        fillAI: createFillAI,
+        duration: ROUND_DURATION,
+        timeLeft: ROUND_DURATION,
+        players: { [myUid]: myPlayerObj }
+      };
+
+      if (offlineOnly || !isOnlineMode) {
+        if (offlineOnly) {
+          roomData.status = 'playing';
+          startMatchFromRoom();
+        } else {
+          enterWaitingRoomLocal();
+        }
+        return;
+      }
+
+      const statusPill = document.getElementById('net-status-pill');
+      showToast('正在建立 P2P 連線房間...');
+
+      try {
+        peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
+        peer.on('open', () => {
+          statusPill.textContent = '🟢 P2P 連線就緒';
+          statusPill.className = 'status-pill online';
+          enterWaitingRoomLocal();
+          showToast(`房間 ${code} 建立成功！快複製連結邀好友`);
+        });
+
+        peer.on('connection', (conn) => {
+          conn.on('data', (msg) => handleHostReceiveData(conn, msg));
+          conn.on('close', () => handleGuestDisconnect(conn));
+          conn.on('error', () => handleGuestDisconnect(conn));
+        });
+
+        peer.on('error', (err) => {
+          console.warn('Host Peer error:', err);
+          if (err.type === 'unavailable-id') {
+            createRoom(false);
+          } else {
+            showToast('P2P 連線受限，已自動切換為單機房間');
+            enterWaitingRoomLocal();
+          }
+        });
+      } catch (e) {
+        showToast('建立連線失敗，改以單機房間啟動');
+        enterWaitingRoomLocal();
+      }
+    }
+
+    function handleHostReceiveData(conn, msg) {
+      if (!msg || !roomData) return;
+
+      if (msg.type === 'join') {
+        const p = msg.player;
+        const pKeys = Object.keys(roomData.players);
+        if (roomData.status !== 'waiting') {
+          conn.send({ type: 'error', message: '此房間已經開始遊戲囉！' });
+          setTimeout(() => conn.close(), 200);
+          return;
+        }
+        if (pKeys.length >= roomData.maxPlayers && !roomData.players[p.uid]) {
+          conn.send({ type: 'error', message: '房間人數已滿！' });
+          setTimeout(() => conn.close(), 200);
+          return;
+        }
+
+        conn._playerUid = p.uid;
+        guestConns.set(p.uid, conn);
+        roomData.players[p.uid] = {
+          ...p,
+          isHost: false,
+          isAI: false,
+          x: 200 + (pKeys.length * 210) % 900,
+          y: GROUND_Y, vx: 0, vy: 0, facing: 1,
+          isFloating: false, stamina: 100, score: 0,
+          castSeq: 0, emote: '', emoteTime: 0,
+          stats: { lanternsLit: 0, hitsLanded: 0, floatTime: 0, charsCollected: 0 }
+        };
+
+        renderWaitingRoomUI();
+        broadcastToGuests({ type: 'roomUpdate', roomData });
+        showToast(`✨ ${p.name} 加入了房間！`);
+      } else if (msg.type === 'playerState' && gameState === 'playing') {
+        const ent = entities.get(msg.uid);
+        if (ent && !ent.isLocal) {
+          ent.targetX = msg.x;
+          ent.targetY = msg.y;
+          ent.facing = msg.f;
+          ent.isFloating = msg.fl;
+          ent.stamina = msg.st;
+          if (msg.cs && msg.cs > ent.lastRemoteCastSeq) {
+            ent.lastRemoteCastSeq = msg.cs;
+            ent.castMagicBrush();
+          }
+        }
+      } else if (msg.type === 'emote' && gameState === 'playing') {
+        const ent = entities.get(msg.uid);
+        if (ent) {
+          ent.emote = msg.emote;
+          ent.emoteTimer = 2.4;
+        }
+        broadcastToGuests({ type: 'emote', uid: msg.uid, emote: msg.emote });
+      }
+    }
+
+    function handleGuestDisconnect(conn) {
+      const uid = conn._playerUid;
+      if (!uid) return;
+      guestConns.delete(uid);
+      if (roomData && roomData.players && roomData.players[uid]) {
+        const leftName = roomData.players[uid].name;
+        delete roomData.players[uid];
+        showToast(`🚪 ${leftName} 離開了房間`);
+        if (gameState === 'waiting') {
+          renderWaitingRoomUI();
+          broadcastToGuests({ type: 'roomUpdate', roomData });
+        }
+      }
+    }
+
+    function joinRoom(code) {
+      const cleanCode = (code || '').trim().toUpperCase();
+      if (cleanCode.length !== 4) {
+        showToast('請輸入 4 碼房間代碼');
+        return;
+      }
+      if (!isOnlineMode) {
+        showToast('目前無法使用 P2P 連線，請改用單機直接開始');
+        return;
+      }
+
+      destroyPeer();
+      currentRoomCode = cleanCode;
+      isHost = false;
+      showToast(`正在連線至房間 ${cleanCode}...`);
+
+      try {
+        peer = new Peer(PEER_CONFIG);
+        peer.on('open', () => {
+          hostConn = peer.connect(PEER_PREFIX + cleanCode, { reliable: true });
+
+          const connectTimeout = setTimeout(() => {
+            if (!hostConn || !hostConn.open) {
+              showToast('找不到房間或連線逾時，請確認房號');
+              leaveRoom(false);
+            }
+          }, 8000);
+
+          hostConn.on('open', () => {
+            clearTimeout(connectTimeout);
+            hostConn.send({
+              type: 'join',
+              player: { uid: myUid, name: myName, avatarIdx: myAvatarIdx }
+            });
+          });
+
+          hostConn.on('data', (msg) => handleGuestReceiveData(msg));
+
+          hostConn.on('close', () => {
+            clearTimeout(connectTimeout);
+            if (gameState === 'waiting' || gameState === 'playing') {
+              showToast('房主已關閉房間或斷線');
+              leaveRoom(false);
+            }
+          });
+
+          hostConn.on('error', () => {
+            clearTimeout(connectTimeout);
+            showToast('連線中斷，請重新加入');
+            leaveRoom(false);
+          });
+        });
+
+        peer.on('error', (err) => {
+          console.warn('Guest Peer error:', err);
+          showToast('找不到此房間，請確認 4 碼房號是否正確');
+          leaveRoom(false);
+        });
+      } catch (e) {
+        showToast('連線發生錯誤，請稍後再試');
+        leaveRoom(false);
+      }
+    }
+
+    function handleGuestReceiveData(msg) {
+      if (!msg) return;
+      if (msg.type === 'error') {
+        showToast(msg.message || '無法加入房間');
+        leaveRoom(false);
+      } else if (msg.type === 'roomUpdate') {
+        roomData = msg.roomData;
+        if (gameState !== 'waiting') {
+          gameState = 'waiting';
+          showOnlyModal('waiting-modal');
+        }
+        renderWaitingRoomUI();
+      } else if (msg.type === 'gameStart') {
+        roomData = msg.roomData;
+        startMatchFromRoom();
+      } else if (msg.type === 'worldState' && gameState === 'playing') {
+        applyHostWorldState(msg.ws);
+      } else if (msg.type === 'emote' && gameState === 'playing') {
+        const ent = entities.get(msg.uid);
+        if (ent && !ent.isLocal) {
+          ent.emote = msg.emote;
+          ent.emoteTimer = 2.4;
+        }
+      } else if (msg.type === 'gameEnd') {
+        if (msg.scores) {
+          for (const [uid, s] of Object.entries(msg.scores)) {
+            const ent = entities.get(uid);
+            if (ent) { ent.score = s.score; ent.stats = s.stats; }
+          }
+        }
+        if (gameState === 'playing') endGame();
+      }
+    }
+
+    function enterWaitingRoomLocal() {
+      gameState = 'waiting';
+      showOnlyModal('waiting-modal');
+      renderWaitingRoomUI();
+    }
+<!-- ... existing code ... -->
+    function leaveRoom(notify = true) {
+      if (notify) {
+        if (isHost) broadcastToGuests({ type: 'error', message: '房主已關閉房間' });
+      }
+      destroyPeer();
+      currentRoomCode = null;
+      roomData = null;
+      isHost = false;
+      gameState = 'lobby';
+      showOnlyModal('lobby-modal');
+    }
+<!-- ... existing code ... -->
+    // ==========================================
+    // 8. MATCH START & MULTIPLAYER SYNC
+    // ==========================================
+    function hostStartMatch() {
+      if (!isHost || !roomData) return;
+      sound.init();
+      roomData.status = 'playing';
+      roomData.timeLeft = ROUND_DURATION;
+      broadcastToGuests({ type: 'gameStart', roomData });
+      startMatchFromRoom();
+    }
+<!-- ... existing code ... -->
+    function applyHostWorldState(ws) {
+      if (!ws || gameState !== 'playing') return;
+      if (typeof ws.t === 'number') timeLeft = ws.t;
+      if (Array.isArray(ws.c)) collectibles = ws.c;
+      if (ws.gl) {
+        giantLantern = ws.gl;
+        giantLantern.contributors = new Set(ws.gl.contributors || []);
+      } else {
+        giantLantern = null;
+      }
+      if (Array.isArray(ws.p)) {
+        ws.p.forEach(p => {
+          const ent = entities.get(p.uid);
+          if (!ent) return;
+          ent.score = p.s;
+          if (p.stats) ent.stats = p.stats;
+          if (!ent.isLocal) {
+            ent.targetX = p.x;
+            ent.targetY = p.y;
+            ent.facing = p.f;
+            ent.isFloating = p.fl;
+            ent.stamina = p.st;
+            if (p.cs && p.cs > ent.lastRemoteCastSeq) {
+              ent.lastRemoteCastSeq = p.cs;
+              ent.castMagicBrush();
+            }
+          }
+        });
+      }
+    }
+
+    function pushMyPlayerState(force = false) {
+      if (isHost || !hostConn || !hostConn.open || gameState !== 'playing') return;
+      const now = Date.now();
+      if (!force && now - lastPlayerSyncTime < 45) return;
+      lastPlayerSyncTime = now;
+
+      const me = entities.get(myUid);
+      if (!me) return;
+      try {
+        hostConn.send({
+          type: 'playerState',
+          uid: myUid,
+          x: Math.round(me.x),
+          y: Math.round(me.y),
+          f: me.facing,
+          fl: me.isFloating,
+          st: Math.round(me.stamina),
+          cs: myCastSeq
+        });
+      } catch (e) {}
+    }
+
+    function pushHostWorldState() {
+      if (!isHost || guestConns.size === 0 || gameState !== 'playing') return;
+      const now = Date.now();
+      if (now - lastHostSyncTime < 45) return;
+      lastHostSyncTime = now;
+
+      const playersPayload = [];
+      for (const ent of entities.values()) {
+        playersPayload.push({
+          uid: ent.uid,
+          x: Math.round(ent.x),
+          y: Math.round(ent.y),
+          f: ent.facing,
+          fl: ent.isFloating,
+          s: ent.score,
+          st: Math.round(ent.stamina),
+          cs: ent.isLocal ? myCastSeq : ent.lastRemoteCastSeq,
+          stats: ent.stats
+        });
+      }
+
+      const glPayload = giantLantern && giantLantern.active ? {
+        active: true, x: giantLantern.x, y: giantLantern.y,
+        progress: giantLantern.progress, maxProgress: giantLantern.maxProgress,
+        contributors: Array.from(giantLantern.contributors), pulse: giantLantern.pulse, life: giantLantern.life
+      } : null;
+
+      broadcastToGuests({
+        type: 'worldState',
+        ws: {
+          t: Math.max(0, Math.ceil(timeLeft)),
+          c: collectibles,
+          gl: glPayload,
+          p: playersPayload
+        }
+      });
+    }
+
+    function sendQuickEmote(emoteText) {
+      const me = entities.get(myUid);
+      if (!me) return;
+      me.emote = emoteText;
+      me.emoteTimer = 2.4;
+      sound.playChime(6, 0.2, 0.08);
+
+      if (isHost) {
+        broadcastToGuests({ type: 'emote', uid: myUid, emote: emoteText });
+      } else if (hostConn && hostConn.open) {
+        try { hostConn.send({ type: 'emote', uid: myUid, emote: emoteText }); } catch (e) {}
+      }
+    }
+<!-- ... existing code ... -->
+        for (const p of entities.values()) {
+          if (Math.hypot(c.x - p.x, c.y - (p.y - 42)) < 42) {
+            c.collected = true;
+            if (isHost) {
+              let pts = 10, label = '+10', col = '#f5d0fe';
+              if (c.type === 'lantern') { pts = 20; label = '天燈 +20'; col = '#fde68a'; p.stats.lanternsLit++; }
+              else if (c.type === 'char') { pts = 35; label = `「${c.char}」+35`; col = '#fde047'; p.stats.charsCollected++; }
+              else if (c.type === 'unlit') { pts = 12; label = '+12'; col = '#cbd5e1'; }
+              p.score += pts;
+              addFloatingText(c.x, c.y - 10, label, col);
+            }
+            if (p.isLocal) sound.playChime(c.type === 'char' ? 6 : null, 0.38, 0.13);
+            spawnSparkles(c.x, c.y, '#fde68a', 10);
+            break;
+          }
+        }
+      }
+      collectibles = collectibles.filter(c => !c.collected);
+
+      // Brush waves update
+      for (const w of brushWaves) {
+        w.x += w.vx * dt;
+        w.y += w.vy * dt;
+        w.life -= dt;
+
+        // 1. Giant Lantern hit
+        if (giantLantern && giantLantern.active && Math.hypot(w.x - giantLantern.x, w.y - giantLantern.y) < 78) {
+          w.life = 0;
+          giantLantern.progress += 22;
+          giantLantern.contributors.add(w.ownerUid);
+          spawnSparkles(w.x, w.y, '#fde68a', 14);
+          sound.playChime(4, 0.35, 0.14);
+
+          if (giantLantern.progress >= giantLantern.maxProgress) {
+            giantLantern.active = false;
+            sound.playCelebration();
+            spawnFirework(giantLantern.x, giantLantern.y);
+            spawnFirework(giantLantern.x - 160, giantLantern.y - 30);
+            spawnFirework(giantLantern.x + 160, giantLantern.y - 30);
+
+            if (isHost) {
+              giantLantern.contributors.forEach(uid => {
+                const pl = entities.get(uid);
+                if (pl) {
+                  const bonus = uid === w.ownerUid ? 80 : 50;
+                  pl.score += bonus;
+                  pl.stats.lanternsLit += 2;
+                  addFloatingText(pl.x, pl.y - 95, `共繪巨燈 +${bonus}!`, '#fde047');
+                }
+              });
+              for (let i = 0; i < 6; i++) spawnCollectible(true);
+            }
+            showBanner('🎆 眾仙共繪巨燈成功！天降黃金天燈雨！', 3.5);
+          }
+          continue;
+        }
+
+        // 2. Unlit lantern hit
+        for (const c of collectibles) {
+          if (!c.collected && c.type === 'unlit' && Math.hypot(w.x - c.x, w.y - c.y) < 46) {
+            c.collected = true;
+            w.life = 0;
+            const owner = entities.get(w.ownerUid);
+            if (isHost && owner) {
+              owner.score += 30;
+              owner.stats.lanternsLit++;
+              addFloatingText(c.x, c.y - 12, '點亮天燈 +30!', '#fde68a');
+            }
+            sound.playChime(5, 0.45, 0.14);
+            spawnSparkles(c.x, c.y, '#fde68a', 14);
+            break;
+          }
+        }
+        if (w.life <= 0) continue;
+
+        // 3. Playful PvP bounce
+        for (const target of entities.values()) {
+          if (target.uid === w.ownerUid || target.stunTimer > 0) continue;
+          if (Math.hypot(w.x - target.x, w.y - (target.y - 42)) < 42) {
+            w.life = 0;
+            const owner = entities.get(w.ownerUid);
+            if (isHost && owner) {
+              owner.stats.hitsLanded++;
+              if (target.score >= 10) {
+                target.score -= 10;
+                owner.score += 10;
+              }
+            }
+            target.stunTimer = 0.5;
+            target.vx = (w.vx >= 0 ? 1 : -1) * 260;
+            target.vy = -220;
+            addFloatingText(target.x, target.y - 80, '被點墨 -10', '#fda4af');
+            sound.playBounce();
+            spawnSparkles(target.x, target.y - 40, w.glow, 14);
+            break;
+          }
+        }
+      }
+<!-- ... existing code ... -->
+    function finishMatchAsHost() {
+      const scores = {};
+      for (const [uid, ent] of entities.entries()) {
+        scores[uid] = { score: ent.score, stats: ent.stats };
+      }
+      broadcastToGuests({ type: 'gameEnd', scores });
+      endGame();
+    }
+<!-- ... existing code ... -->
+      gameState = 'lobby';
+      showOnlyModal('lobby-modal');
+      if (inviteRoomCode) {
+        showToast(`已自動填入邀請房號：${inviteRoomCode}，點擊「加入」即可連線！`, 3500);
+      }
+    });
+<!-- ... existing code ... -->
+    document.getElementById('btn-create-room').addEventListener('click', () => createRoom(false));
+    document.getElementById('btn-solo-start').addEventListener('click', () => createRoom(true));
+    document.getElementById('btn-join-code').addEventListener('click', () => {
+      joinRoom(document.getElementById('join-code-input').value);
+    });
+    document.getElementById('btn-copy-code').addEventListener('click', () => {
+      if (roomData?.code) copyText(roomData.code);
+    });
+    document.getElementById('btn-copy-invite').addEventListener('click', () => {
+      if (roomData?.code) {
+        const baseUrl = window.location.origin + window.location.pathname;
+        copyText(`${baseUrl}?room=${roomData.code}`);
+      }
+    });
+    document.getElementById('btn-host-start').addEventListener('click', hostStartMatch);
+<!-- ... existing code ... -->
+      FAIRY_AVATARS.forEach((av, i) => {
+        entities.set(`preview_${i}`, new FairyEntity({
+          uid: `preview_${i}`, name: av.name, avatarIdx: i,
+          isAI: true, isLocal: false, startX: 200 + i * 220
+        }));
+      });
+      initNetwork();
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
