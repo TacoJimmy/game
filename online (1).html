@@ -1,0 +1,2498 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雪夜神筆：仙女飛燈祭 Online</title>
+  <!-- Inline SVG Favicon to prevent 404 console error -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='45%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23fef08a'/%3E%3Cstop offset='60%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%239a3412'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%231e1b4b'/%3E%3Cellipse cx='32' cy='32' rx='18' ry='22' fill='url(%23g)'/%3E%3Crect x='24' y='8' width='16' height='4' rx='2' fill='%23fbbf24'/%3E%3Crect x='25' y='52' width='14' height='4' rx='2' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #140f2d;
+      --panel-bg: rgba(28, 20, 56, 0.92);
+      --panel-border: rgba(216, 180, 254, 0.35);
+      --gold: #fde047;
+      --gold-warm: #f59e0b;
+      --lavender: #d8b4fe;
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Noto Sans TC', sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scoreboard {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-width: 60vw;
+    }
+
+    .score-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(20, 14, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.85rem;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .score-chip.me {
+      border-color: var(--gold);
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.35);
+    }
+
+    .score-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timer-pill {
+      background: linear-gradient(135deg, rgba(49, 28, 84, 0.9), rgba(24, 16, 52, 0.9));
+      border: 2px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 20px;
+      font-family: 'Noto Serif TC', serif;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--gold);
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.3);
+      letter-spacing: 1px;
+    }
+
+    .hud-actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      background: rgba(30, 22, 60, 0.85);
+      border: 1px solid rgba(216, 180, 254, 0.4);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+      backdrop-filter: blur(6px);
+    }
+
+    .icon-btn:hover {
+      background: rgba(65, 45, 115, 0.9);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Event Banner */
+    #event-banner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: linear-gradient(90deg, rgba(168, 85, 247, 0.92), rgba(245, 158, 11, 0.92));
+      color: #fff;
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s;
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    #event-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom HUD: Energy Bar + Emoji Bar */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .energy-box {
+      background: rgba(20, 14, 42, 0.82);
+      border: 1px solid rgba(216, 180, 254, 0.35);
+      border-radius: 14px;
+      padding: 8px 14px;
+      min-width: 170px;
+      backdrop-filter: blur(6px);
+    }
+
+    .energy-label {
+      font-size: 0.78rem;
+      color: var(--lavender);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .energy-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .energy-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #c084fc, #f472b6, #fde047);
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+
+    .emoji-bar {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .emoji-btn {
+      background: rgba(28, 20, 56, 0.85);
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+      backdrop-filter: blur(6px);
+    }
+
+    .emoji-btn:hover {
+      background: rgba(88, 28, 135, 0.9);
+      transform: translateY(-2px);
+    }
+
+    .emoji-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Touch Controls */
+    #touch-controls {
+      position: fixed;
+      bottom: 68px;
+      left: 0;
+      right: 0;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 18px;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    #touch-controls.active {
+      display: flex;
+    }
+
+    .touch-group {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: rgba(30, 22, 60, 0.72);
+      border: 2px solid rgba(216, 180, 254, 0.55);
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      touch-action: none;
+    }
+
+    .touch-btn.action-float {
+      background: rgba(147, 51, 234, 0.72);
+      border-color: #e9d5ff;
+      font-size: 0.9rem;
+    }
+
+    .touch-btn.action-brush {
+      background: rgba(217, 119, 6, 0.78);
+      border-color: #fde047;
+      font-size: 0.9rem;
+    }
+
+    .touch-btn:active, .touch-btn.pressed {
+      transform: scale(0.92);
+      filter: brightness(1.25);
+    }
+
+    /* Modals — Strictly Centered */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(12, 8, 28, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 720px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(155deg, rgba(40, 28, 72, 0.96), rgba(20, 14, 42, 0.98));
+      border: 1.5px solid var(--panel-border);
+      border-radius: 24px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      text-align: center;
+    }
+
+    .game-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: clamp(1.5rem, 3.5vw, 2.1rem);
+      font-weight: 900;
+      margin: 0 0 6px;
+      background: linear-gradient(90deg, #fde047, #f9a8d4, #d8b4fe);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+    }
+
+    .game-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-sub);
+      margin: 0 0 18px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(216, 180, 254, 0.4);
+      background: rgba(15, 10, 32, 0.7);
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .text-input:focus {
+      border-color: var(--gold);
+    }
+
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    @media (max-width: 540px) {
+      .avatar-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .avatar-card {
+      background: rgba(15, 10, 32, 0.6);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 10px 6px;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .avatar-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(216, 180, 254, 0.6);
+    }
+
+    .avatar-card.selected {
+      border-color: var(--gold);
+      background: rgba(126, 34, 206, 0.3);
+      box-shadow: 0 0 16px rgba(253, 224, 71, 0.3);
+    }
+
+    .avatar-swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .avatar-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .avatar-desc {
+      font-size: 0.72rem;
+      color: var(--text-sub);
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #a855f7, #ec4899, #f59e0b);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(168, 85, 247, 0.4);
+      transition: transform 0.15s, filter 0.15s;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      padding: 9px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Lobby Layout */
+    .lobby-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(15, 10, 32, 0.55);
+      padding: 10px 14px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+    }
+
+    .status-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .status-pill.online {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.5);
+    }
+
+    .status-pill.offline {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fde047;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      text-align: left;
+    }
+
+    @media (max-width: 640px) {
+      .lobby-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .lobby-box {
+      background: rgba(15, 10, 32, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .box-title {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .opt-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .opt-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-sub);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .opt-btn.active {
+      background: rgba(253, 224, 71, 0.2);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Waiting Room */
+    .room-code-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(15, 10, 32, 0.65);
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+
+    .room-code-text {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 1.8rem;
+      font-weight: 900;
+      letter-spacing: 5px;
+      color: var(--gold);
+    }
+
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0 18px;
+      text-align: left;
+    }
+
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 0.92rem;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(20, 14, 42, 0.95);
+      border: 1px solid var(--gold);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- In-Game HUD -->
+  <div id="hud" style="display:none;">
+    <div class="hud-top">
+      <div class="scoreboard" id="scoreboard"></div>
+      <div class="hud-center">
+        <div class="timer-pill" id="timer-display">01:30</div>
+      </div>
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-toggle-touch" title="切換觸控按鍵">📱 觸控</button>
+        <button class="icon-btn" id="btn-toggle-mute" title="切換音效">🔊 音效</button>
+        <button class="icon-btn" id="btn-exit-match" title="返回大廳">🚪 離開</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="energy-box">
+        <div class="energy-label">
+          <span>✨ 御風靈力</span>
+          <span id="energy-pct">100%</span>
+        </div>
+        <div class="energy-track">
+          <div class="energy-fill" id="energy-fill"></div>
+        </div>
+      </div>
+
+      <div class="emoji-bar">
+        <button class="emoji-btn" data-emoji="✨讚">✨讚</button>
+        <button class="emoji-btn" data-emoji="🏮點燈">🏮點燈</button>
+        <button class="emoji-btn" data-emoji="💨飛起來">💨飛起來</button>
+        <button class="emoji-btn" data-emoji="😂別搶">😂別搶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Event Banner -->
+  <div id="event-banner"></div>
+
+  <!-- Touch Controls -->
+  <div id="touch-controls">
+    <div class="touch-group">
+      <button class="touch-btn" id="t-left">◀</button>
+      <button class="touch-btn" id="t-right">▶</button>
+    </div>
+    <div class="touch-group">
+      <button class="touch-btn action-float" id="t-float">御風</button>
+      <button class="touch-btn action-brush" id="t-brush">神筆</button>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Login -->
+  <div class="modal-overlay" id="login-modal">
+    <div class="modal-card">
+      <h1 class="game-title">🏮 雪夜神筆：仙女飛燈祭 Online</h1>
+      <p class="game-subtitle">在飄雪古鎮御風飄起，揮動魔法毛筆點亮天燈、共繪巨燈慶典！</p>
+
+      <div style="text-align:left; margin-bottom:8px; font-size:0.88rem; color:var(--lavender); font-weight:600;">
+        輸入你的仙女暱稱：
+      </div>
+      <input type="text" id="input-name" class="text-input" maxlength="10" placeholder="例如：小紫、嫦娥仙子..." />
+
+      <div style="text-align:left; margin-top:16px; font-size:0.88rem; color:var(--lavender); font-weight:600;">
+        選擇你的古風仙女角色（無翼漢服＋魔法毛筆）：
+      </div>
+      <div class="avatar-grid" id="avatar-grid"></div>
+
+      <button class="primary-btn" id="btn-login" style="width:100%;">進入飛燈祭大廳 ✨</button>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Lobby -->
+  <div class="modal-overlay hidden" id="lobby-modal">
+    <div class="modal-card">
+      <h2 class="game-title">🏮 飛燈祭連線大廳</h2>
+
+      <div class="lobby-topbar">
+        <div>歡迎，<strong id="lobby-name" style="color:var(--gold);"></strong> <span id="lobby-avatar-tag"></span></div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="status-pill online" id="net-status">🌐 連線就緒 (P2P)</span>
+          <button class="secondary-btn" id="btn-edit-profile" style="padding:4px 10px; font-size:0.78rem;">修改角色</button>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- Create Room -->
+        <div class="lobby-box">
+          <h3 class="box-title">✨ 建立新房間</h3>
+          <div>
+            <div style="font-size:0.82rem; color:var(--text-sub); margin-bottom:6px;">遊戲人數（1～5人）：</div>
+            <div class="opt-row" id="opt-players">
+              <button class="opt-btn" data-val="1">1人</button>
+              <button class="opt-btn" data-val="2">2人</button>
+              <button class="opt-btn active" data-val="3">3人</button>
+              <button class="opt-btn" data-val="4">4人</button>
+              <button class="opt-btn" data-val="5">5人</button>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:0.82rem; color:var(--text-sub); margin-bottom:6px;">電腦 AI 難度：</div>
+            <div class="opt-row" id="opt-diff">
+              <button class="opt-btn" data-val="easy">簡單</button>
+              <button class="opt-btn active" data-val="medium">中</button>
+              <button class="opt-btn" data-val="hard">困難</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.06); padding:8px 12px; border-radius:10px;">
+            <span style="font-size:0.84rem;">🤖 空位由電腦 AI 補位</span>
+            <button class="opt-btn active" id="btn-toggle-ai">開啟</button>
+          </div>
+
+          <button class="primary-btn" id="btn-create-room" style="width:100%; margin-top:auto;">建立連線房間</button>
+        </div>
+
+        <!-- Join Room -->
+        <div class="lobby-box">
+          <h3 class="box-title">🔑 加入好友房間</h3>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="input-room-code" class="text-input" maxlength="4" placeholder="輸入4碼房號" style="text-transform:uppercase; letter-spacing:3px; text-align:center;" />
+            <button class="secondary-btn" id="btn-join-room" style="white-space:nowrap;">加入房間</button>
+          </div>
+
+          <div style="font-size:0.8rem; color:var(--text-sub); line-height:1.65; background:rgba(255,255,255,0.05); padding:12px; border-radius:12px; margin-top:4px;">
+            <strong style="color:var(--lavender);">📖 操作與連線說明：</strong><br/>
+            • <strong>移動</strong>：A / D 或 ← / →<br/>
+            • <strong>嫦娥御風飄起</strong>：長按 W / ↑ / 空白鍵<br/>
+            • <strong>魔法毛筆揮毫</strong>：J / Z / Enter 或點擊畫面<br/>
+            • <strong>連線</strong>：房主建立房間後，複製邀請連結傳給朋友即可跨裝置同樂！
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Waiting Room -->
+  <div class="modal-overlay hidden" id="waiting-modal">
+    <div class="modal-card">
+      <h2 class="game-title">🌸 房間準備中</h2>
+      <div class="room-code-banner">
+        <span style="font-size:0.85rem; color:var(--text-sub);">房間代碼</span>
+        <span class="room-code-text" id="wait-code">----</span>
+        <button class="secondary-btn" id="btn-copy-code" style="padding:6px 12px; font-size:0.82rem;">📋 複製房號</button>
+        <button class="secondary-btn" id="btn-copy-link" style="padding:6px 12px; font-size:0.82rem; border-color:var(--gold); color:var(--gold);">🔗 複製邀請連結</button>
+      </div>
+
+      <p class="game-subtitle" id="wait-settings" style="margin-bottom:10px;"></p>
+
+      <div class="player-list" id="wait-player-list"></div>
+
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="primary-btn" id="btn-start-game" style="min-width:180px;">開始飛燈祭 🏮</button>
+        <button class="secondary-btn" id="btn-leave-room">離開房間</button>
+      </div>
+      <p id="wait-guest-tip" style="font-size:0.82rem; color:var(--lavender); margin-top:10px; display:none;">等待房主開始遊戲中...</p>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Result -->
+  <div class="modal-overlay hidden" id="result-modal">
+    <div class="modal-card">
+      <h2 class="game-title">🎆 飛燈祭圓滿落幕</h2>
+      <p class="game-subtitle" id="result-subtitle">雪夜星河見證了各位仙女的絕世風采！</p>
+
+      <div class="player-list" id="result-leaderboard"></div>
+
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="primary-btn" id="btn-play-again">再來一局 ✨</button>
+        <button class="secondary-btn" id="btn-back-lobby">返回大廳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <script>
+    // =========================================================
+    // 1. CONSTANTS & CHARACTER DEFINITIONS (5 Wingless Fairies)
+    // =========================================================
+    const WORLD_W = 1280;
+    const WORLD_H = 720;
+    const GROUND_Y = 605;
+    const MATCH_DURATION = 90;
+    const PEER_PREFIX = 'snowy-fairy-fest-';
+
+    const FAIRIES = [
+      { id: 0, name: '小紫', desc: '薰衣草漢服', robe: '#c084fc', robeDark: '#7e22ce', hair: '#a855f7', ribbon: '#f0abfc', aura: '#e879f9', icon: '🟣' },
+      { id: 1, name: '小青', desc: '翡翠青漢服', robe: '#34d399', robeDark: '#047857', hair: '#1e293b', ribbon: '#a7f3d0', aura: '#10b981', icon: '🟢' },
+      { id: 2, name: '小桃', desc: '櫻花粉漢服', robe: '#fb7185', robeDark: '#be123c', hair: '#5c3a21', ribbon: '#fecdd3', aura: '#f43f5e', icon: '🌸' },
+      { id: 3, name: '小藍', desc: '天青藍漢服', robe: '#38bdf8', robeDark: '#0369a1', hair: '#1e3a5f', ribbon: '#bae6fd', aura: '#06b6d4', icon: '🔵' },
+      { id: 4, name: '小金', desc: '琥珀金漢服', robe: '#fbbf24', robeDark: '#b45309', hair: '#451a03', ribbon: '#fef08a', aura: '#f59e0b', icon: '🟡' }
+    ];
+
+    const SPIRIT_CHARS = ['風', '花', '雪', '月'];
+
+    // =========================================================
+    // 2. PENTATONIC AUDIO ENGINE (Web Audio API)
+    // =========================================================
+    class PentatonicAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        // C5, D5, E5, G5, A5, C6, D6, E6
+        this.scale = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playTone(freq, dur = 0.28, vol = 0.12, type = 'sine') {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      playChime(idx = null) {
+        const i = idx !== null ? idx % this.scale.length : Math.floor(Math.random() * this.scale.length);
+        this.playTone(this.scale[i], 0.35, 0.11, 'sine');
+      }
+
+      playBrush() {
+        this.playTone(this.scale[2], 0.14, 0.08, 'triangle');
+        setTimeout(() => this.playTone(this.scale[4], 0.18, 0.07, 'sine'), 45);
+      }
+
+      playBounce() {
+        this.playTone(260, 0.16, 0.12, 'triangle');
+        setTimeout(() => this.playTone(390, 0.16, 0.1, 'sine'), 60);
+      }
+
+      playFireworks() {
+        [0, 2, 3, 5, 7].forEach((n, i) => {
+          setTimeout(() => this.playTone(this.scale[n], 0.55, 0.13, 'sine'), i * 85);
+        });
+      }
+    }
+
+    const audio = new PentatonicAudio();
+
+    // =========================================================
+    // 3. NETWORK & APPLICATION STATE
+    // =========================================================
+    const myUid = 'u_' + Math.random().toString(36).slice(2, 9);
+    let myName = '';
+    let myAvatar = 0;
+
+    let peer = null;
+    let isOnlineReady = false;
+    let isHost = false;
+    let roomCode = '';
+    let hostConn = null;
+    const guestConns = new Map(); // uid -> DataConnection
+
+    let cfgMaxPlayers = 3;
+    let cfgDifficulty = 'medium';
+    let cfgFillAI = true;
+
+    let roomPlayers = []; // [{ uid, name, avatar, isHost, isAI }]
+    let appState = 'login'; // login | lobby | waiting | playing | result
+
+    // =========================================================
+    // 4. GAME WORLD STATE (Authoritative on Host)
+    // =========================================================
+    let timeLeft = MATCH_DURATION;
+    let players = [];
+    let lanterns = [];
+    let spiritChars = [];
+    let brushWaves = [];
+    let droppedOrbs = [];
+    let giantLantern = null;
+    let particles = [];
+    let floatingTexts = [];
+    let nextEntityId = 1;
+    let giantSpawnTimer = 18;
+    let matchElapsed = 0;
+
+    // Snow & Ambient
+    const snowflakes = Array.from({ length: 85 }, () => ({
+      x: Math.random() * WORLD_W,
+      y: Math.random() * WORLD_H,
+      r: 1.2 + Math.random() * 2.6,
+      vy: 22 + Math.random() * 38,
+      vx: -12 + Math.random() * 24,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    const ambientOrbs = Array.from({ length: 24 }, () => ({
+      x: Math.random() * WORLD_W,
+      y: 80 + Math.random() * (GROUND_Y - 120),
+      r: 2 + Math.random() * 3,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() > 0.5 ? '#fde047' : '#d8b4fe'
+    }));
+
+    // Local Input State
+    const localInput = {
+      left: false,
+      right: false,
+      float: false,
+      castQueued: false,
+      emojiQueued: ''
+    };
+
+    // Remote Input Map on Host: uid -> { left, right, float, castQueued, emojiQueued }
+    const remoteInputs = new Map();
+
+    // =========================================================
+    // 5. UI HELPERS
+    // =========================================================
+    let toastTimer = null;
+    function showToast(msg, dur = 2600) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+    }
+
+    let bannerTimer = null;
+    function showBanner(msg, dur = 3200) {
+      const el = document.getElementById('event-banner');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => el.classList.remove('show'), dur);
+    }
+
+    function copyText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('請手動複製：' + text);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showModal(id) {
+      ['login-modal', 'lobby-modal', 'waiting-modal', 'result-modal'].forEach(m => {
+        document.getElementById(m).classList.toggle('hidden', m !== id);
+      });
+      document.getElementById('hud').style.display = id ? 'none' : 'flex';
+    }
+
+    // =========================================================
+    // 6. PEERJS P2P NETWORKING
+    // =========================================================
+    function initPeerAvailability() {
+      const pill = document.getElementById('net-status');
+      if (typeof Peer !== 'undefined') {
+        isOnlineReady = true;
+        pill.textContent = '🌐 連線就緒 (P2P)';
+        pill.className = 'status-pill online';
+      } else {
+        isOnlineReady = false;
+        pill.textContent = '⚡ 單機模式';
+        pill.className = 'status-pill offline';
+      }
+    }
+
+    function cleanupPeer() {
+      guestConns.forEach(c => { try { c.close(); } catch (e) {} });
+      guestConns.clear();
+      remoteInputs.clear();
+      if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    }
+
+    function genRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function broadcast(msg) {
+      guestConns.forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(msg); } catch (e) {}
+        }
+      });
+    }
+
+    function createRoom() {
+      cleanupPeer();
+      isHost = true;
+      roomCode = genRoomCode();
+      roomPlayers = [{ uid: myUid, name: myName, avatar: myAvatar, isHost: true, isAI: false }];
+
+      if (!isOnlineReady) {
+        enterWaitingRoom();
+        showToast('已建立單機房間（含電腦 AI）');
+        return;
+      }
+
+      showToast('正在建立 P2P 連線房間...');
+      try {
+        peer = new Peer(PEER_PREFIX + roomCode, {
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+          }
+        });
+
+        peer.on('open', () => {
+          enterWaitingRoom();
+          showToast(`房間 ${roomCode} 建立成功！`);
+        });
+
+        peer.on('connection', conn => {
+          conn.on('data', data => handleHostData(conn, data));
+          conn.on('close', () => handleGuestLeave(conn));
+          conn.on('error', () => handleGuestLeave(conn));
+        });
+
+        peer.on('error', err => {
+          if (err.type === 'unavailable-id') {
+            createRoom();
+          } else {
+            document.getElementById('net-status').textContent = '⚡ 單機模式';
+            document.getElementById('net-status').className = 'status-pill offline';
+            enterWaitingRoom();
+            showToast('P2P 連線受限，已切換為單機房間');
+          }
+        });
+      } catch (e) {
+        enterWaitingRoom();
+        showToast('已以單機模式建立房間');
+      }
+    }
+
+    function handleHostData(conn, msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'join') {
+        if (appState !== 'waiting') {
+          conn.send({ type: 'error', text: '此房間已經開始遊戲囉！' });
+          setTimeout(() => conn.close(), 150);
+          return;
+        }
+        if (roomPlayers.length >= cfgMaxPlayers) {
+          conn.send({ type: 'error', text: '房間人數已滿！' });
+          setTimeout(() => conn.close(), 150);
+          return;
+        }
+        conn._uid = msg.uid;
+        guestConns.set(msg.uid, conn);
+        remoteInputs.set(msg.uid, { left: false, right: false, float: false, castQueued: false, emojiQueued: '' });
+        roomPlayers.push({ uid: msg.uid, name: msg.name, avatar: msg.avatar, isHost: false, isAI: false });
+        renderWaitingRoom();
+        broadcast({
+          type: 'roomState',
+          roomCode,
+          cfgMaxPlayers,
+          cfgDifficulty,
+          cfgFillAI,
+          roomPlayers
+        });
+        showToast(`✨ ${msg.name} 加入了房間！`);
+      } else if (msg.type === 'input' && appState === 'playing') {
+        const inp = remoteInputs.get(msg.uid);
+        if (inp) {
+          inp.left = !!msg.left;
+          inp.right = !!msg.right;
+          inp.float = !!msg.float;
+          if (msg.cast) inp.castQueued = true;
+          if (msg.emoji) inp.emojiQueued = msg.emoji;
+        }
+      }
+    }
+
+    function handleGuestLeave(conn) {
+      const uid = conn._uid;
+      if (!uid) return;
+      guestConns.delete(uid);
+      remoteInputs.delete(uid);
+      const idx = roomPlayers.findIndex(p => p.uid === uid);
+      if (idx !== -1) {
+        const leftName = roomPlayers[idx].name;
+        roomPlayers.splice(idx, 1);
+        showToast(`🚪 ${leftName} 離開了房間`);
+        if (appState === 'waiting') {
+          renderWaitingRoom();
+          broadcast({ type: 'roomState', roomCode, cfgMaxPlayers, cfgDifficulty, cfgFillAI, roomPlayers });
+        }
+      }
+    }
+
+    function joinRoom(code) {
+      const clean = (code || '').trim().toUpperCase();
+      if (clean.length !== 4) {
+        showToast('請輸入 4 碼房號');
+        return;
+      }
+      if (!isOnlineReady) {
+        showToast('目前為單機模式，無法加入網路房間');
+        return;
+      }
+
+      cleanupPeer();
+      isHost = false;
+      roomCode = clean;
+      showToast(`正在連線至房間 ${clean}...`);
+
+      try {
+        peer = new Peer({
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+          }
+        });
+
+        peer.on('open', () => {
+          hostConn = peer.connect(PEER_PREFIX + clean, { reliable: true });
+          const timer = setTimeout(() => {
+            if (!hostConn || !hostConn.open) {
+              showToast('找不到房間或連線逾時');
+              leaveRoom();
+            }
+          }, 8000);
+
+          hostConn.on('open', () => {
+            clearTimeout(timer);
+            hostConn.send({ type: 'join', uid: myUid, name: myName, avatar: myAvatar });
+          });
+
+          hostConn.on('data', msg => handleGuestData(msg));
+          hostConn.on('close', () => {
+            clearTimeout(timer);
+            if (appState === 'waiting' || appState === 'playing') {
+              showToast('與房主連線中斷');
+              leaveRoom();
+            }
+          });
+          hostConn.on('error', () => {
+            clearTimeout(timer);
+            showToast('連線發生錯誤');
+            leaveRoom();
+          });
+        });
+
+        peer.on('error', () => {
+          showToast('找不到此房號，請確認後重試');
+          leaveRoom();
+        });
+      } catch (e) {
+        showToast('連線失敗');
+        leaveRoom();
+      }
+    }
+
+    function handleGuestData(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'error') {
+        showToast(msg.text || '無法加入房間');
+        leaveRoom();
+      } else if (msg.type === 'roomState') {
+        roomCode = msg.roomCode;
+        cfgMaxPlayers = msg.cfgMaxPlayers;
+        cfgDifficulty = msg.cfgDifficulty;
+        cfgFillAI = msg.cfgFillAI;
+        roomPlayers = msg.roomPlayers;
+        enterWaitingRoom();
+      } else if (msg.type === 'startMatch') {
+        startMatchClient();
+      } else if (msg.type === 'snapshot' && appState === 'playing') {
+        applySnapshot(msg);
+      } else if (msg.type === 'eventBanner' && appState === 'playing') {
+        showBanner(msg.text);
+        if (msg.fireworks) {
+          audio.playFireworks();
+          spawnFirework(WORLD_W / 2, 230);
+          spawnFirework(WORLD_W / 2 - 190, 200);
+          spawnFirework(WORLD_W / 2 + 190, 200);
+        }
+      } else if (msg.type === 'matchEnd') {
+        players = msg.finalPlayers;
+        showResultScreen();
+      }
+    }
+
+    function enterWaitingRoom() {
+      appState = 'waiting';
+      showModal('waiting-modal');
+      renderWaitingRoom();
+    }
+
+    function renderWaitingRoom() {
+      document.getElementById('wait-code').textContent = roomCode;
+      const diffMap = { easy: '簡單', medium: '中', hard: '困難' };
+      document.getElementById('wait-settings').textContent =
+        `人數上限：${cfgMaxPlayers}人 · AI難度：${diffMap[cfgDifficulty]} · AI補位：${cfgFillAI ? '開啟' : '關閉'}`;
+
+      const list = document.getElementById('wait-player-list');
+      list.innerHTML = '';
+      roomPlayers.forEach(p => {
+        const f = FAIRIES[p.avatar] || FAIRIES[0];
+        const row = document.createElement('div');
+        row.className = 'player-row';
+        row.innerHTML = `
+          <div>${f.icon} <strong>${escapeHtml(p.name)}</strong> <span style="color:var(--text-sub); font-size:0.82rem;">(${f.name})</span></div>
+          <div style="font-size:0.8rem; color:${p.isHost ? 'var(--gold)' : '#86efac'};">${p.isHost ? '👑 房主' : '✅ 已就緒'}</div>
+        `;
+        list.appendChild(row);
+      });
+
+      if (cfgFillAI && roomPlayers.length < cfgMaxPlayers) {
+        const aiCount = cfgMaxPlayers - roomPlayers.length;
+        const aiRow = document.createElement('div');
+        aiRow.className = 'player-row';
+        aiRow.style.opacity = '0.75';
+        aiRow.innerHTML = `
+          <div>🤖 電腦 AI 仙女 × ${aiCount}</div>
+          <div style="font-size:0.8rem; color:var(--lavender);">開局自動補位</div>
+        `;
+        list.appendChild(aiRow);
+      }
+
+      document.getElementById('btn-start-game').style.display = isHost ? 'inline-block' : 'none';
+      document.getElementById('wait-guest-tip').style.display = isHost ? 'none' : 'block';
+    }
+
+    function leaveRoom() {
+      if (isHost) broadcast({ type: 'error', text: '房主已關閉房間' });
+      cleanupPeer();
+      isHost = false;
+      roomCode = '';
+      roomPlayers = [];
+      appState = 'lobby';
+      showModal('lobby-modal');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    // =========================================================
+    // 7. MATCH INITIALIZATION & AUTHORITATIVE SIMULATION
+    // =========================================================
+    function startMatchHost() {
+      if (!isHost) return;
+      audio.init();
+      timeLeft = MATCH_DURATION;
+      matchElapsed = 0;
+      giantSpawnTimer = 16;
+      lanterns = [];
+      spiritChars = [];
+      brushWaves = [];
+      droppedOrbs = [];
+      giantLantern = null;
+      particles = [];
+      floatingTexts = [];
+
+      // Build player entities
+      players = [];
+      const usedAvatars = new Set(roomPlayers.map(p => p.avatar));
+      const allParticipants = [...roomPlayers];
+
+      if (cfgFillAI) {
+        let aiNum = 1;
+        while (allParticipants.length < cfgMaxPlayers) {
+          let av = 0;
+          for (let i = 0; i < FAIRIES.length; i++) {
+            if (!usedAvatars.has(i)) { av = i; break; }
+          }
+          usedAvatars.add(av);
+          allParticipants.push({
+            uid: 'ai_' + aiNum++,
+            name: FAIRIES[av].name + '(AI)',
+            avatar: av,
+            isHost: false,
+            isAI: true
+          });
+        }
+      }
+
+      const spacing = WORLD_W / (allParticipants.length + 1);
+      allParticipants.forEach((p, idx) => {
+        players.push({
+          uid: p.uid,
+          name: p.name,
+          avatar: p.avatar,
+          isAI: !!p.isAI,
+          x: spacing * (idx + 1),
+          y: GROUND_Y,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          energy: 100,
+          isFloating: false,
+          score: 0,
+          combo: 0,
+          comboTimer: 0,
+          castCd: 0,
+          swingAnim: 0,
+          stunTimer: 0,
+          emoji: '',
+          emojiTimer: 0,
+          ribbonPhase: Math.random() * 6.28
+        });
+      });
+
+      // Spawn initial lanterns & spirit chars
+      for (let i = 0; i < 6; i++) spawnLantern();
+      for (let i = 0; i < 3; i++) spawnSpiritChar();
+
+      appState = 'playing';
+      showModal(null);
+      showBanner('🏮 飛燈祭開始！點亮天燈、收集「風花雪月」！');
+      broadcast({ type: 'startMatch' });
+    }
+
+    function startMatchClient() {
+      audio.init();
+      particles = [];
+      floatingTexts = [];
+      appState = 'playing';
+      showModal(null);
+      showBanner('🏮 飛燈祭開始！點亮天燈、收集「風花雪月」！');
+    }
+
+    function spawnLantern() {
+      lanterns.push({
+        id: nextEntityId++,
+        x: 90 + Math.random() * (WORLD_W - 180),
+        y: 130 + Math.random() * 340,
+        lit: false,
+        litTimer: 0,
+        bobPhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function spawnSpiritChar() {
+      spiritChars.push({
+        id: nextEntityId++,
+        char: SPIRIT_CHARS[Math.floor(Math.random() * SPIRIT_CHARS.length)],
+        x: 100 + Math.random() * (WORLD_W - 200),
+        y: 110 + Math.random() * 360,
+        bobPhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function spawnGiantLantern() {
+      giantLantern = {
+        x: WORLD_W / 2,
+        y: -80,
+        targetY: 230,
+        progress: 0,
+        maxProgress: 100,
+        contributors: [],
+        life: 20
+      };
+      const msg = '✨ 巨型宮燈降臨！眾仙快一起揮毫共繪巨燈！';
+      showBanner(msg, 4000);
+      broadcast({ type: 'eventBanner', text: msg, fireworks: false });
+    }
+
+    function castBrush(p) {
+      if (p.castCd > 0 || p.stunTimer > 0) return;
+      p.castCd = 0.42;
+      p.swingAnim = 0.28;
+      const f = FAIRIES[p.avatar];
+      brushWaves.push({
+        id: nextEntityId++,
+        ownerUid: p.uid,
+        x: p.x + p.facing * 26,
+        y: p.y - 38,
+        vx: p.facing * 560,
+        vy: p.isFloating ? -35 : 0,
+        color: f.aura,
+        life: 0.9
+      });
+      if (p.uid === myUid) audio.playBrush();
+      spawnSparkles(p.x + p.facing * 24, p.y - 38, f.aura, 8);
+    }
+
+    function updateAI(p, dt) {
+      const diffCfg = {
+        easy: { speed: 0.65, react: 0.45, castChance: 0.03 },
+        medium: { speed: 0.86, react: 0.75, castChance: 0.06 },
+        hard: { speed: 1.0, react: 0.95, castChance: 0.11 }
+      }[cfgDifficulty];
+
+      let targetX = p.x;
+      let targetY = GROUND_Y;
+      let wantCast = false;
+
+      if (giantLantern) {
+        targetX = giantLantern.x + (p.x < giantLantern.x ? -130 : 130);
+        targetY = giantLantern.y + 20;
+        if (Math.abs(p.x - giantLantern.x) < 230 && Math.abs((p.y - 38) - giantLantern.y) < 95) {
+          p.facing = giantLantern.x >= p.x ? 1 : -1;
+          wantCast = Math.random() < diffCfg.castChance * 2.2;
+        }
+      } else {
+        // Find nearest unlit lantern or spirit char
+        let bestDist = 9999;
+        lanterns.forEach(l => {
+          if (l.lit) return;
+          const d = Math.hypot(l.x - p.x, l.y - p.y);
+          if (d < bestDist) { bestDist = d; targetX = l.x; targetY = l.y; }
+        });
+        spiritChars.forEach(s => {
+          const d = Math.hypot(s.x - p.x, s.y - p.y) * 0.85;
+          if (d < bestDist) { bestDist = d; targetX = s.x; targetY = s.y; }
+        });
+
+        if (bestDist < 220 && Math.abs((p.y - 38) - targetY) < 75) {
+          wantCast = Math.random() < diffCfg.castChance;
+        }
+      }
+
+      const dx = targetX - p.x;
+      const moveLeft = dx < -24;
+      const moveRight = dx > 24;
+      const wantFloat = (p.y - 38 > targetY + 25) && p.energy > 18;
+
+      applyPlayerControls(p, {
+        left: moveLeft,
+        right: moveRight,
+        float: wantFloat,
+        castQueued: wantCast,
+        emojiQueued: Math.random() < 0.0012 ? ['✨讚', '🏮點燈', '💨飛起來'][Math.floor(Math.random() * 3)] : ''
+      }, dt, diffCfg.speed);
+    }
+
+    function applyPlayerControls(p, inp, dt, speedScale = 1) {
+      if (p.castCd > 0) p.castCd = Math.max(0, p.castCd - dt);
+      if (p.swingAnim > 0) p.swingAnim = Math.max(0, p.swingAnim - dt);
+      if (p.comboTimer > 0) {
+        p.comboTimer -= dt;
+        if (p.comboTimer <= 0) p.combo = 0;
+      }
+      if (p.emojiTimer > 0) {
+        p.emojiTimer -= dt;
+        if (p.emojiTimer <= 0) p.emoji = '';
+      }
+
+      if (inp.emojiQueued) {
+        p.emoji = inp.emojiQueued;
+        p.emojiTimer = 2.4;
+        inp.emojiQueued = '';
+      }
+
+      if (p.stunTimer > 0) {
+        p.stunTimer -= dt;
+        p.vy += 680 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.94;
+      } else {
+        const moveSpeed = 300 * speedScale;
+        if (inp.left) {
+          p.vx = -moveSpeed;
+          p.facing = -1;
+        } else if (inp.right) {
+          p.vx = moveSpeed;
+          p.facing = 1;
+        } else {
+          p.vx *= 0.8;
+          if (Math.abs(p.vx) < 8) p.vx = 0;
+        }
+
+        // Chang'e graceful float
+        if (inp.float && p.energy > 4) {
+          p.isFloating = true;
+          p.vy = Math.max(p.vy - 920 * dt, -265);
+          p.energy = Math.max(0, p.energy - 36 * dt);
+          if (Math.random() < 0.35) {
+            spawnSparkles(p.x, p.y - 12, FAIRIES[p.avatar].ribbon, 1);
+          }
+        } else {
+          p.isFloating = false;
+          p.vy += 640 * dt;
+          if (p.y >= GROUND_Y - 2) {
+            p.energy = Math.min(100, p.energy + 44 * dt);
+          } else {
+            p.energy = Math.min(100, p.energy + 12 * dt);
+          }
+        }
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        if (inp.castQueued) {
+          inp.castQueued = false;
+          castBrush(p);
+        }
+      }
+
+      // Bounds
+      if (p.x < 36) p.x = 36;
+      if (p.x > WORLD_W - 36) p.x = WORLD_W - 36;
+      if (p.y > GROUND_Y) {
+        p.y = GROUND_Y;
+        p.vy = 0;
+      }
+      if (p.y < 76) {
+        p.y = 76;
+        p.vy = Math.max(0, p.vy);
+      }
+
+      p.ribbonPhase += dt * (p.isFloating ? 8 : (Math.abs(p.vx) > 20 ? 6 : 2.5));
+    }
+
+    function updateHostSimulation(dt) {
+      timeLeft -= dt;
+      matchElapsed += dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        const sorted = [...players].sort((a, b) => b.score - a.score);
+        broadcast({ type: 'matchEnd', finalPlayers: sorted });
+        players = sorted;
+        showResultScreen();
+        return;
+      }
+
+      // Update players
+      players.forEach(p => {
+        if (p.isAI) {
+          updateAI(p, dt);
+        } else if (p.uid === myUid) {
+          applyPlayerControls(p, localInput, dt, 1);
+        } else {
+          const inp = remoteInputs.get(p.uid);
+          if (inp) applyPlayerControls(p, inp, dt, 1);
+        }
+      });
+
+      // Spawn Giant Lantern periodically
+      giantSpawnTimer -= dt;
+      if (giantSpawnTimer <= 0 && !giantLantern && timeLeft > 12) {
+        spawnGiantLantern();
+        giantSpawnTimer = 28;
+      }
+
+      if (giantLantern) {
+        giantLantern.y += (giantLantern.targetY - giantLantern.y) * Math.min(1, dt * 2.5);
+        giantLantern.life -= dt;
+        if (giantLantern.life <= 0) giantLantern = null;
+      }
+
+      // Update Lanterns
+      lanterns.forEach(l => {
+        l.bobPhase += dt * 2;
+        if (l.lit) {
+          l.litTimer -= dt;
+          l.y -= 45 * dt;
+        }
+      });
+      lanterns = lanterns.filter(l => !l.lit || l.litTimer > 0);
+      while (lanterns.length < 6) spawnLantern();
+
+      // Update Spirit Chars & collect
+      spiritChars.forEach(s => { s.bobPhase += dt * 2.6; });
+      spiritChars = spiritChars.filter(s => {
+        for (const p of players) {
+          if (Math.hypot(p.x - s.x, (p.y - 36) - s.y) < 42) {
+            p.combo++;
+            p.comboTimer = 5;
+            const bonus = p.combo > 1 ? (p.combo - 1) * 5 : 0;
+            const pts = 20 + bonus;
+            p.score += pts;
+            addFloatingText(s.x, s.y - 10, `「${s.char}」+${pts}`, '#fde047');
+            spawnSparkles(s.x, s.y, '#fde047', 12);
+            if (p.uid === myUid) audio.playChime(p.combo + 2);
+            return false;
+          }
+        }
+        return true;
+      });
+      while (spiritChars.length < 3) spawnSpiritChar();
+
+      // Update Dropped Orbs
+      droppedOrbs.forEach(o => {
+        o.vy += 420 * dt;
+        o.x += o.vx * dt;
+        o.y += o.vy * dt;
+        if (o.y > GROUND_Y - 12) { o.y = GROUND_Y - 12; o.vy *= -0.45; o.vx *= 0.8; }
+        o.life -= dt;
+      });
+      droppedOrbs = droppedOrbs.filter(o => {
+        if (o.life <= 0) return false;
+        for (const p of players) {
+          if (Math.hypot(p.x - o.x, (p.y - 30) - o.y) < 38) {
+            p.score += 10;
+            addFloatingText(o.x, o.y - 10, '靈珠 +10', '#f0abfc');
+            spawnSparkles(o.x, o.y, '#f0abfc', 8);
+            if (p.uid === myUid) audio.playChime(5);
+            return false;
+          }
+        }
+        return true;
+      });
+
+      // Update Brush Waves
+      brushWaves.forEach(w => {
+        w.x += w.vx * dt;
+        w.y += w.vy * dt;
+        w.life -= dt;
+
+        // 1. Hit Giant Lantern
+        if (giantLantern && Math.hypot(w.x - giantLantern.x, w.y - giantLantern.y) < 76) {
+          w.life = 0;
+          giantLantern.progress = Math.min(giantLantern.maxProgress, giantLantern.progress + 18);
+          if (!giantLantern.contributors.includes(w.ownerUid)) {
+            giantLantern.contributors.push(w.ownerUid);
+          }
+          spawnSparkles(w.x, w.y, '#fde047', 12);
+          audio.playChime(4);
+
+          if (giantLantern.progress >= giantLantern.maxProgress) {
+            giantLantern.contributors.forEach(uid => {
+              const pl = players.find(x => x.uid === uid);
+              if (pl) {
+                pl.score += 50;
+                addFloatingText(pl.x, pl.y - 80, '共繪巨燈 +50!', '#fde047');
+              }
+            });
+            spawnFirework(giantLantern.x, giantLantern.y);
+            spawnFirework(giantLantern.x - 180, giantLantern.y - 25);
+            spawnFirework(giantLantern.x + 180, giantLantern.y - 25);
+            audio.playFireworks();
+            const msg = '🎆 眾仙共繪巨燈成功！參與者獲得 +50 分！';
+            showBanner(msg, 3500);
+            broadcast({ type: 'eventBanner', text: msg, fireworks: true });
+            giantLantern = null;
+          }
+          return;
+        }
+
+        // 2. Hit Unlit Sky Lanterns
+        for (const l of lanterns) {
+          if (!l.lit && Math.hypot(w.x - l.x, w.y - l.y) < 42) {
+            l.lit = true;
+            l.litTimer = 1.4;
+            w.life = 0;
+            const owner = players.find(x => x.uid === w.ownerUid);
+            if (owner) {
+              owner.score += 15;
+              addFloatingText(l.x, l.y - 16, '點亮天燈 +15', '#fde047');
+              if (owner.uid === myUid) audio.playChime(3);
+            }
+            spawnSparkles(l.x, l.y, '#fbbf24', 14);
+            return;
+          }
+        }
+
+        // 3. Playful PvP Knockback
+        for (const t of players) {
+          if (t.uid === w.ownerUid || t.stunTimer > 0) continue;
+          if (Math.hypot(w.x - t.x, w.y - (t.y - 36)) < 36) {
+            w.life = 0;
+            t.stunTimer = 0.55;
+            t.vx = (w.vx >= 0 ? 1 : -1) * 260;
+            t.vy = -210;
+            if (t.score >= 10) {
+              t.score -= 10;
+              droppedOrbs.push({
+                id: nextEntityId++,
+                x: t.x,
+                y: t.y - 45,
+                vx: (Math.random() - 0.5) * 180,
+                vy: -220,
+                life: 8
+              });
+            }
+            addFloatingText(t.x, t.y - 72, '哎呀！被點墨了', '#fda4af');
+            spawnSparkles(t.x, t.y - 36, w.color, 12);
+            audio.playBounce();
+            return;
+          }
+        }
+      });
+      brushWaves = brushWaves.filter(w => w.life > 0);
+    }
+
+    // Network Sync Loops (~20Hz)
+    let netSyncAccum = 0;
+    function tickNetworkSync(dt) {
+      netSyncAccum += dt;
+      if (netSyncAccum < 0.05) return;
+      netSyncAccum = 0;
+
+      if (isHost && guestConns.size > 0) {
+        broadcast({
+          type: 'snapshot',
+          timeLeft: Math.ceil(timeLeft),
+          players: players.map(p => ({
+            uid: p.uid, name: p.name, avatar: p.avatar, isAI: p.isAI,
+            x: Math.round(p.x), y: Math.round(p.y), facing: p.facing,
+            energy: Math.round(p.energy), isFloating: p.isFloating,
+            score: p.score, swingAnim: Number(p.swingAnim.toFixed(2)),
+            stunTimer: Number(p.stunTimer.toFixed(2)),
+            emoji: p.emoji, ribbonPhase: Number(p.ribbonPhase.toFixed(2))
+          })),
+          lanterns: lanterns.map(l => ({ x: Math.round(l.x), y: Math.round(l.y), lit: l.lit, bobPhase: Number(l.bobPhase.toFixed(2)) })),
+          spiritChars: spiritChars.map(s => ({ char: s.char, x: Math.round(s.x), y: Math.round(s.y), bobPhase: Number(s.bobPhase.toFixed(2)) })),
+          brushWaves: brushWaves.map(w => ({ x: Math.round(w.x), y: Math.round(w.y), color: w.color, vx: w.vx })),
+          droppedOrbs: droppedOrbs.map(o => ({ x: Math.round(o.x), y: Math.round(o.y) })),
+          giantLantern: giantLantern ? {
+            x: Math.round(giantLantern.x), y: Math.round(giantLantern.y),
+            progress: giantLantern.progress, maxProgress: giantLantern.maxProgress
+          } : null
+        });
+      } else if (!isHost && hostConn && hostConn.open) {
+        try {
+          hostConn.send({
+            type: 'input',
+            uid: myUid,
+            left: localInput.left,
+            right: localInput.right,
+            float: localInput.float,
+            cast: localInput.castQueued,
+            emoji: localInput.emojiQueued
+          });
+          localInput.castQueued = false;
+          localInput.emojiQueued = '';
+        } catch (e) {}
+      }
+    }
+
+    function applySnapshot(snap) {
+      timeLeft = snap.timeLeft;
+      players = snap.players;
+      lanterns = snap.lanterns;
+      spiritChars = snap.spiritChars;
+      brushWaves = snap.brushWaves;
+      droppedOrbs = snap.droppedOrbs;
+      giantLantern = snap.giantLantern;
+    }
+
+    // =========================================================
+    // 8. VISUAL EFFECTS (Particles & Floating Text)
+    // =========================================================
+    function spawnSparkles(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 140;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2 + Math.random() * 3,
+          color,
+          life: 0.45 + Math.random() * 0.4,
+          maxLife: 0.85
+        });
+      }
+    }
+
+    function spawnFirework(x, y) {
+      const colors = ['#fde047', '#f472b6', '#c084fc', '#38bdf8', '#34d399'];
+      for (let i = 0; i < 42; i++) {
+        const ang = (Math.PI * 2 * i) / 42 + Math.random() * 0.1;
+        const spd = 80 + Math.random() * 210;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2.5 + Math.random() * 3,
+          color: colors[i % colors.length],
+          life: 0.9 + Math.random() * 0.6,
+          maxLife: 1.5
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 1.1 });
+    }
+
+    // =========================================================
+    // 9. CANVAS RENDERING (Snowy Ancient Chinese Town)
+    // =========================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function drawBackground(t) {
+      // Twilight Sky Gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+      sky.addColorStop(0, '#120d2b');
+      sky.addColorStop(0.5, '#2b1d52');
+      sky.addColorStop(0.85, '#4c2c69');
+      sky.addColorStop(1, '#261a3f');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Glowing Moon
+      const moonGrad = ctx.createRadialGradient(1040, 125, 10, 1040, 125, 110);
+      moonGrad.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+      moonGrad.addColorStop(0.35, 'rgba(253, 224, 71, 0.35)');
+      moonGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = moonGrad;
+      ctx.beginPath();
+      ctx.arc(1040, 125, 110, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(1040, 125, 36, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant Mountains
+      ctx.fillStyle = '#1e153d';
+      ctx.beginPath();
+      ctx.moveTo(0, 560);
+      ctx.quadraticCurveTo(220, 390, 460, 510);
+      ctx.quadraticCurveTo(720, 360, 980, 490);
+      ctx.quadraticCurveTo(1160, 410, WORLD_W, 520);
+      ctx.lineTo(WORLD_W, WORLD_H);
+      ctx.lineTo(0, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Traditional Upturned-Eave Pavilions (Left & Right)
+      drawPavilion(140, 480, 1.0);
+      drawPavilion(1120, 470, 1.05);
+      drawPavilion(640, 505, 0.78);
+
+      // Ambient Spirit Orbs
+      ambientOrbs.forEach(o => {
+        const y = o.y + Math.sin(t * 1.4 + o.phase) * 14;
+        ctx.fillStyle = o.color;
+        ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + o.phase);
+        ctx.beginPath();
+        ctx.arc(o.x, y, o.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Snowy Wooden Bridge
+      ctx.fillStyle = '#3b243f';
+      ctx.fillRect(0, GROUND_Y, WORLD_W, WORLD_H - GROUND_Y);
+
+      // Snow layer on bridge
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, GROUND_Y - 4, WORLD_W, 8);
+
+      // Bridge Railing Posts & Warm Lanterns
+      ctx.strokeStyle = '#6d3b5b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y - 34);
+      ctx.lineTo(WORLD_W, GROUND_Y - 34);
+      ctx.stroke();
+
+      for (let x = 80; x < WORLD_W; x += 220) {
+        ctx.fillStyle = '#582c48';
+        ctx.fillRect(x - 6, GROUND_Y - 46, 12, 46);
+        // Small warm bridge lantern
+        const g = ctx.createRadialGradient(x, GROUND_Y - 56, 2, x, GROUND_Y - 56, 30);
+        g.addColorStop(0, 'rgba(253, 224, 71, 0.9)');
+        g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, GROUND_Y - 56, 30, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(x, GROUND_Y - 56, 7, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawPavilion(cx, baseY, scale) {
+      ctx.save();
+      ctx.translate(cx, baseY);
+      ctx.scale(scale, scale);
+
+      // Pillars
+      ctx.fillStyle = '#2d1c47';
+      ctx.fillRect(-55, -70, 110, 140);
+      // Warm glowing windows
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.55)';
+      ctx.fillRect(-36, -42, 24, 34);
+      ctx.fillRect(12, -42, 24, 34);
+
+      // Upturned Eaves Roof
+      ctx.fillStyle = '#1b1133';
+      ctx.beginPath();
+      ctx.moveTo(-95, -66);
+      ctx.quadraticCurveTo(-50, -85, 0, -120);
+      ctx.quadraticCurveTo(50, -85, 95, -66);
+      ctx.lineTo(75, -58);
+      ctx.lineTo(-75, -58);
+      ctx.closePath();
+      ctx.fill();
+
+      // Snow on roof
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.75)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-90, -68);
+      ctx.quadraticCurveTo(-48, -86, 0, -120);
+      ctx.quadraticCurveTo(48, -86, 90, -68);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawLantern(l) {
+      const y = l.y + Math.sin(l.bobPhase) * 8;
+      ctx.save();
+      ctx.translate(l.x, y);
+
+      if (l.lit) {
+        const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 44);
+        glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+        glow.addColorStop(0.5, 'rgba(245, 158, 11, 0.45)');
+        glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 44, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = l.lit ? '#fde047' : 'rgba(148, 163, 184, 0.55)';
+      ctx.strokeStyle = l.lit ? '#f59e0b' : 'rgba(226, 232, 240, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 16, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Top & bottom caps
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-8, -22, 16, 4);
+      ctx.fillRect(-7, 18, 14, 4);
+
+      ctx.restore();
+    }
+
+    function drawGiantLantern(gl) {
+      ctx.save();
+      ctx.translate(gl.x, gl.y);
+
+      const glow = ctx.createRadialGradient(0, 0, 15, 0, 0, 110);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+      glow.addColorStop(0.5, 'rgba(236, 72, 153, 0.35)');
+      glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 110, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ornate Palace Lantern Body
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 48, 58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fffbeb';
+      ctx.font = '900 28px "Noto Serif TC", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('福', 0, 2);
+
+      // Progress Bar
+      const pct = Math.min(1, gl.progress / gl.maxProgress);
+      ctx.fillStyle = 'rgba(15, 10, 32, 0.85)';
+      ctx.fillRect(-56, -80, 112, 12);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-54, -78, 108 * pct, 8);
+
+      ctx.restore();
+    }
+
+    function drawSpiritChar(s) {
+      const y = s.y + Math.sin(s.bobPhase) * 10;
+      ctx.save();
+      ctx.translate(s.x, y);
+
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+      glow.addColorStop(0, 'rgba(253, 224, 71, 0.75)');
+      glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '900 26px "Noto Serif TC", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s.char, 0, 0);
+
+      ctx.restore();
+    }
+
+    function drawFairy(p) {
+      const f = FAIRIES[p.avatar] || FAIRIES[0];
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      // Floating aura ring
+      if (p.isFloating) {
+        const g = ctx.createRadialGradient(0, -32, 8, 0, -32, 46);
+        g.addColorStop(0, 'rgba(255,255,255,0.22)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, -32, 46, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Flowing Silk Ribbons (飄帶 — No Wings!)
+      ctx.strokeStyle = f.ribbon;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      const dir = p.facing;
+      const wave1 = Math.sin(p.ribbonPhase) * 14;
+      const wave2 = Math.cos(p.ribbonPhase * 1.2) * 14;
+
+      ctx.beginPath();
+      ctx.moveTo(-dir * 8, -42);
+      ctx.bezierCurveTo(-dir * 32, -58 + wave1, -dir * 48, -24 + wave2, -dir * 62, -32 + wave1);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(dir * 6, -40);
+      ctx.bezierCurveTo(-dir * 18, -20 + wave2, -dir * 38, -8 + wave1, -dir * 52, -12 + wave2);
+      ctx.stroke();
+
+      // Hanfu Skirt & Robe
+      ctx.fillStyle = f.robe;
+      ctx.beginPath();
+      ctx.moveTo(0, -48);
+      ctx.lineTo(-22, -2);
+      ctx.quadraticCurveTo(0, 6, 22, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sash / Obi
+      ctx.fillStyle = f.robeDark;
+      ctx.fillRect(-12, -36, 24, 7);
+
+      // Head & Face
+      ctx.fillStyle = '#fde6d2';
+      ctx.beginPath();
+      ctx.arc(0, -58, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hair & Ancient Chinese Hair Buns
+      ctx.fillStyle = f.hair;
+      ctx.beginPath();
+      ctx.arc(0, -61, 14.5, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-11, -71, 6.5, 0, Math.PI * 2);
+      ctx.arc(11, -71, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute Eyes
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath();
+      ctx.arc(dir * 4 - 3, -57, 2, 0, Math.PI * 2);
+      ctx.arc(dir * 4 + 5, -57, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Magic Calligraphy Brush (魔法毛筆)
+      ctx.save();
+      ctx.translate(dir * 16, -34);
+      const swingAngle = p.swingAnim > 0 ? dir * (0.9 - p.swingAnim * 3.5) : dir * 0.25;
+      ctx.rotate(swingAngle);
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(0, -16);
+      ctx.stroke();
+
+      // Glowing Brush Tip
+      ctx.fillStyle = f.aura;
+      ctx.beginPath();
+      ctx.ellipse(0, -20, 4.5, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Stun Swirl
+      if (p.stunTimer > 0) {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -82, 8, 0, Math.PI * 1.5);
+        ctx.stroke();
+      }
+
+      // Nameplate
+      ctx.font = '700 13px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = p.uid === myUid ? '#fde047' : '#ffffff';
+      ctx.fillText(p.name, 0, -84);
+
+      // Emoji Speech Bubble
+      if (p.emoji) {
+        ctx.fillStyle = 'rgba(20, 14, 42, 0.9)';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-36, -124, 72, 26, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff';
+        ctx.font = '700 13px "Noto Sans TC", sans-serif';
+        ctx.fillText(p.emoji, 0, -106);
+      }
+
+      ctx.restore();
+    }
+
+    function updateHUD() {
+      const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+      const s = String(Math.max(0, Math.ceil(timeLeft % 60))).padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${m}:${s}`;
+
+      const me = players.find(p => p.uid === myUid);
+      if (me) {
+        const pct = Math.max(0, Math.min(100, Math.round(me.energy)));
+        document.getElementById('energy-pct').textContent = pct + '%';
+        document.getElementById('energy-fill').style.width = pct + '%';
+      }
+
+      const sb = document.getElementById('scoreboard');
+      const sorted = [...players].sort((a, b) => b.score - a.score);
+      sb.innerHTML = sorted.map(p => {
+        const f = FAIRIES[p.avatar] || FAIRIES[0];
+        return `<div class="score-chip ${p.uid === myUid ? 'me' : ''}">
+          <span class="score-dot" style="background:${f.robe};"></span>
+          <span>${escapeHtml(p.name)}</span>
+          <strong style="color:var(--gold);">${p.score}</strong>
+        </div>`;
+      }).join('');
+    }
+
+    function showResultScreen() {
+      appState = 'result';
+      showModal('result-modal');
+      const lb = document.getElementById('result-leaderboard');
+      const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+      lb.innerHTML = players.map((p, i) => {
+        const f = FAIRIES[p.avatar] || FAIRIES[0];
+        return `<div class="player-row" style="${i === 0 ? 'border-color:var(--gold); background:rgba(253,224,71,0.12);' : ''}">
+          <div>${medals[i] || '✨'} ${f.icon} <strong>${escapeHtml(p.name)}</strong></div>
+          <div style="font-size:1.05rem; font-weight:900; color:var(--gold);">${p.score} 分</div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('btn-play-again').style.display = isHost ? 'inline-block' : 'none';
+    }
+
+    // =========================================================
+    // 10. MAIN ANIMATION LOOP
+    // =========================================================
+    let lastTime = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now / 1000;
+
+      // Update snow
+      snowflakes.forEach(sf => {
+        sf.y += sf.vy * dt;
+        sf.x += (sf.vx + Math.sin(t + sf.phase) * 14) * dt;
+        if (sf.y > WORLD_H) { sf.y = -8; sf.x = Math.random() * WORLD_W; }
+        if (sf.x < 0) sf.x = WORLD_W;
+        if (sf.x > WORLD_W) sf.x = 0;
+      });
+
+      // Update particles & floating text
+      particles.forEach(pt => {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+      });
+      particles = particles.filter(pt => pt.life > 0);
+
+      floatingTexts.forEach(ft => {
+        ft.y -= 36 * dt;
+        ft.life -= dt;
+      });
+      floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+      if (appState === 'playing') {
+        if (isHost) updateHostSimulation(dt);
+        tickNetworkSync(dt);
+        updateHUD();
+      }
+
+      // Render scaled world to full viewport
+      ctx.save();
+      const scaleX = canvas.width / WORLD_W;
+      const scaleY = canvas.height / WORLD_H;
+      ctx.scale(scaleX, scaleY);
+
+      drawBackground(t);
+
+      if (appState === 'playing' || appState === 'result') {
+        lanterns.forEach(drawLantern);
+        spiritChars.forEach(drawSpiritChar);
+        if (giantLantern) drawGiantLantern(giantLantern);
+
+        // Dropped orbs
+        droppedOrbs.forEach(o => {
+          ctx.fillStyle = '#f0abfc';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, 9, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Brush waves
+        brushWaves.forEach(w => {
+          ctx.save();
+          ctx.translate(w.x, w.y);
+          ctx.fillStyle = w.color;
+          ctx.shadowColor = w.color;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 18, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        players.forEach(drawFairy);
+      }
+
+      // Particles
+      particles.forEach(pt => {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Snow
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      snowflakes.forEach(sf => {
+        ctx.beginPath();
+        ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Floating texts
+      floatingTexts.forEach(ft => {
+        ctx.globalAlpha = Math.min(1, ft.life);
+        ctx.font = '900 18px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================
+    // 11. INPUT & EVENT LISTENERS
+    // =========================================================
+    window.addEventListener('keydown', e => {
+      if (appState !== 'playing') return;
+      const k = e.key.toLowerCase();
+      if (k === 'a' || e.key === 'ArrowLeft') localInput.left = true;
+      if (k === 'd' || e.key === 'ArrowRight') localInput.right = true;
+      if (k === 'w' || e.key === 'ArrowUp' || e.code === 'Space') {
+        e.preventDefault();
+        localInput.float = true;
+      }
+      if (k === 'j' || k === 'z' || e.key === 'Enter') {
+        localInput.castQueued = true;
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase();
+      if (k === 'a' || e.key === 'ArrowLeft') localInput.left = false;
+      if (k === 'd' || e.key === 'ArrowRight') localInput.right = false;
+      if (k === 'w' || e.key === 'ArrowUp' || e.code === 'Space') localInput.float = false;
+    });
+
+    canvas.addEventListener('mousedown', e => {
+      if (appState === 'playing' && e.button === 0) {
+        localInput.castQueued = true;
+      }
+    });
+
+    // Touch controls binding
+    function bindTouchHold(id, onStart, onEnd) {
+      const el = document.getElementById(id);
+      const start = e => { e.preventDefault(); el.classList.add('pressed'); onStart(); };
+      const end = e => { e.preventDefault(); el.classList.remove('pressed'); onEnd(); };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end, { passive: false });
+      el.addEventListener('touchcancel', end, { passive: false });
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+    }
+
+    bindTouchHold('t-left', () => localInput.left = true, () => localInput.left = false);
+    bindTouchHold('t-right', () => localInput.right = true, () => localInput.right = false);
+    bindTouchHold('t-float', () => localInput.float = true, () => localInput.float = false);
+    bindTouchHold('t-brush', () => localInput.castQueued = true, () => {});
+
+    // Quick Emoji Buttons
+    document.querySelectorAll('.emoji-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (appState === 'playing') {
+          localInput.emojiQueued = btn.dataset.emoji;
+          audio.playChime(6);
+        }
+      });
+    });
+
+    // HUD Buttons
+    document.getElementById('btn-toggle-touch').addEventListener('click', () => {
+      document.getElementById('touch-controls').classList.toggle('active');
+    });
+
+    document.getElementById('btn-toggle-mute').addEventListener('click', e => {
+      audio.muted = !audio.muted;
+      e.target.textContent = audio.muted ? '🔇 靜音' : '🔊 音效';
+    });
+
+    document.getElementById('btn-exit-match').addEventListener('click', leaveRoom);
+
+    // Avatar Selector Build
+    const avatarGrid = document.getElementById('avatar-grid');
+    FAIRIES.forEach(f => {
+      const card = document.createElement('div');
+      card.className = 'avatar-card' + (f.id === 0 ? ' selected' : '');
+      card.innerHTML = `
+        <div class="avatar-swatch" style="background:linear-gradient(135deg, ${f.robe}, ${f.robeDark});">${f.icon}</div>
+        <div class="avatar-name">${f.name}</div>
+        <div class="avatar-desc">${f.desc}</div>
+      `;
+      card.addEventListener('click', () => {
+        myAvatar = f.id;
+        document.querySelectorAll('.avatar-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+      });
+      avatarGrid.appendChild(card);
+    });
+
+    // Login Button
+    document.getElementById('btn-login').addEventListener('click', () => {
+      const val = document.getElementById('input-name').value.trim();
+      myName = val || FAIRIES[myAvatar].name;
+      audio.init();
+      document.getElementById('lobby-name').textContent = myName;
+      document.getElementById('lobby-avatar-tag').textContent = `${FAIRIES[myAvatar].icon} ${FAIRIES[myAvatar].name}`;
+      appState = 'lobby';
+      showModal('lobby-modal');
+    });
+
+    document.getElementById('btn-edit-profile').addEventListener('click', () => {
+      appState = 'login';
+      showModal('login-modal');
+    });
+
+    // Lobby Options
+    document.querySelectorAll('#opt-players .opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cfgMaxPlayers = Number(btn.dataset.val);
+        document.querySelectorAll('#opt-players .opt-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('#opt-diff .opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cfgDifficulty = btn.dataset.val;
+        document.querySelectorAll('#opt-diff .opt-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-toggle-ai').addEventListener('click', e => {
+      cfgFillAI = !cfgFillAI;
+      e.target.textContent = cfgFillAI ? '開啟' : '關閉';
+      e.target.classList.toggle('active', cfgFillAI);
+    });
+
+    document.getElementById('btn-create-room').addEventListener('click', createRoom);
+    document.getElementById('btn-join-room').addEventListener('click', () => {
+      joinRoom(document.getElementById('input-room-code').value);
+    });
+
+    // Waiting Room Buttons
+    document.getElementById('btn-copy-code').addEventListener('click', () => {
+      copyText(roomCode, `已複製房號：${roomCode}`);
+    });
+
+    document.getElementById('btn-copy-link').addEventListener('click', () => {
+      const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      copyText(url, '已複製邀請連結，快傳給好友吧！');
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', startMatchHost);
+    document.getElementById('btn-leave-room').addEventListener('click', leaveRoom);
+
+    // Result Buttons
+    document.getElementById('btn-play-again').addEventListener('click', startMatchHost);
+    document.getElementById('btn-back-lobby').addEventListener('click', leaveRoom);
+
+    // Startup
+    window.onload = function () {
+      initPeerAvailability();
+
+      // Auto-enable touch controls on touch devices
+      if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+        document.getElementById('touch-controls').classList.add('active');
+      }
+
+      // Auto-fill room code from URL (?room=XXXX)
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = (params.get('room') || '').trim().toUpperCase().slice(0, 4);
+      if (urlRoom.length === 4) {
+        document.getElementById('input-room-code').value = urlRoom;
+      }
+
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
